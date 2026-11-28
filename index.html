@@ -358,7 +358,7 @@ html.tb-on,html.tb-on body{overflow:hidden}
 <body>
 <div id="app">
   <div id="menubar">
-    <div id="brand">Fret<span>Lab</span> <span class="badge">beta 0.8.1</span></div>
+    <div id="brand">Fret<span>Lab</span> <span class="badge">beta 0.8.2</span></div>
     <button id="openBtn" title="Open Guitar Pro, MusicXML, or alphaTex file">📂 Open</button>
     <input id="fileInput" type="file" hidden accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.capx,.txt,.atex,.alphatex">
     <button id="samplesBtn">🎸 Lessons</button>
@@ -4584,6 +4584,98 @@ TB.register({ id: "reference", group: "ref", icon: "📚", name: "Reference Char
     }
     draw();
   } });
+})();
+
+// ---------- 📄 Sheet Music Scanner — how-to guide (PDF → MusicXML / MIDI / MSCZ / GP) ----------
+(function(){
+"use strict";
+const TB = window.fretlabToolbox, h = TB.h, $$ = TB.$$;
+
+TB.register({ id: "scanner", group: "play", icon: "📄", name: "Sheet Music Scanner (guide)",
+  desc: "How to turn a PDF or photo of sheet music into MusicXML, MIDI, MuseScore (MSCZ) or Guitar Pro files — scan, open in FretLab, proofread, save.",
+  mount(el){
+    const st = TB.load("scan", { app: "halbestunde", checks: {} });
+    const save = () => TB.save("scan", st);
+    const step = (n, title, ...body) => h("div.tb-row", { style: { alignItems: "flex-start", margin: "8px 0", flexWrap: "nowrap" } },
+      h("span.tb-pill", { style: { minWidth: "28px", textAlign: "center", fontWeight: 800, fontSize: "14px" } }, n), h("div", { style: { flex: 1 } }, h("b", title), h("div", { style: { color: "#cfd5df", marginTop: "2px" } }, ...body)));
+
+    // 1 — what scanning is
+    el.append(TB.card("What this is",
+      h("p", { style: { margin: "0 0 6px" } }, "Turning a picture of sheet music into a file the computer can play and edit is called ", h("b", "OMR"), " (optical music recognition) — like text OCR, but for notes. FretLab doesn't scan by itself; a scanning app reads the PDF, then FretLab plays it, adds tab and helps you check it."),
+      h("p.tb-muted", { style: { margin: 0 } }, "Route: PDF or photo → scanning app → MusicXML file → open in FretLab → proofread → save as GP, MIDI, MusicXML or MSCZ.")));
+
+    // 2 — pick a scanner
+    const appBox = h("div");
+    el.append(TB.card("1 · Pick your scanner", h("div.tb-row", TB.seg([["halbestunde","Halbestunde (most accurate)"],["audiveris","Audiveris (free)"]], st.app, v => { st.app = v; save(); drawApp(); })), appBox));
+    function drawApp(){ appBox.innerHTML = "";
+      if (st.app === "halbestunde") TB.ap(appBox,
+        h("p.tb-muted", "Paid app (desktop via MuseHub, plus iPhone/iPad). AI-based — the best choice for multi-part scores and busy pages. Exports MusicXML, MIDI and MSCZ directly."),
+        step(1, "Open Halbestunde", "Start the Halbestunde / Sheet Music Scanner app on the laptop."),
+        step(2, "Add the music", "Drag in the PDF (or a photo). Each page takes roughly half a minute."),
+        step(3, "Check the parts", "If the score has several instruments, choose the guitar (or bass) part when it asks."),
+        step(4, "Export", "Use the app's export option and pick ", h("b", "MusicXML"), " for FretLab. Pick ", h("b", "MSCZ"), " if you want a MuseScore file, or ", h("b", "MIDI"), " for a DAW. Save it somewhere easy, like Documents or Downloads."));
+      else TB.ap(appBox,
+        h("p.tb-muted", "Free and open-source (Windows, Mac, Linux). Works best on clean, printed, single-instrument music. Exports MusicXML (.mxl)."),
+        step(1, "Install", "Download the Windows installer from the Audiveris Releases page on GitHub (github.com/Audiveris/audiveris/releases). Only use the official GitHub page — not look-alike sites."),
+        step(2, "Open the PDF", "File → Input… and choose the PDF."),
+        step(3, "Transcribe", "Book → Transcribe Book. Wait until every page is processed."),
+        step(4, "Export", "Book → Export Book… It saves a ", h("b", ".mxl"), " file (compressed MusicXML) in Documents\\Audiveris\\<name of your piece>."));
+    }
+
+    // 3 — before scanning
+    el.append(TB.card("Before you scan — better input, fewer mistakes",
+      h("ul", { style: { margin: "4px 0" } },
+        h("li", h("b", "Printed beats handwritten."), " Handwritten music rarely scans well."),
+        h("li", h("b", "Use the original PDF"), " from the publisher when you have it — it's sharper than a photo or a photocopy."),
+        h("li", "Photos: ", h("b", "flat, straight, bright, no shadows"), ", whole page in the frame (about 300 dpi if you use a scanner)."),
+        h("li", h("b", "Tab staves:"), " scanners read standard notation much better than tab. Scan the notation — FretLab adds tab automatically, or keeps the tab if the file has it."),
+        h("li", "Only scan music you own or are allowed to copy. Bought sheet music is usually licensed for your own use — check before sharing the file."))));
+
+    // 4 — open in FretLab
+    const pdfIn = h("input", { type: "file", accept: "application/pdf,image/*", hidden: true });
+    pdfIn.addEventListener("change", () => { const f = pdfIn.files[0]; if (!f) return; const w = window.open(URL.createObjectURL(f), "_blank"); if (!w) TB.toast("Allow pop-ups to view the PDF in a new tab"); pdfIn.value = ""; });
+    el.append(TB.card("2 · Open the scanned file in FretLab",
+      step(1, "Open it", "Click below and choose the .musicxml, .xml or .mxl file the scanner made.", h("div.tb-row", { style: { marginTop: "6px" } }, TB.btn("📂 Open my scanned file", () => TB.clickMain("openBtn"), "tb-go tb-big"))),
+      step(2, "Read the message", "If you see “🎸 Tab added…”, the file had notation only and FretLab worked out the fingering. If the file had tab, FretLab keeps it."),
+      step(3, "Keep the original handy", "Open the PDF in its own tab so you can compare while you listen.", h("div.tb-row", { style: { marginTop: "6px" } }, pdfIn, TB.btn("📄 View the PDF in a new tab", () => pdfIn.click()))),
+      h("p.tb-muted", "Tip: put the PDF and FretLab side by side — Windows key + ← / → on Windows, Alt + [ / ] on a Chromebook.")));
+
+    // 5 — proofread checklist
+    const CHECKS = [
+      ["tempo", "Tempo", "Scanned files often get a default tempo (like 120 bpm). Fix it with the song tempo editor."],
+      ["key", "Key signature", "Count the sharps/flats against the PDF."],
+      ["time", "Time signature", "Including any changes partway through."],
+      ["bars", "Every bar adds up", "Missing or extra beats are the most common scanning mistake — listen at 50–70% speed with the metronome."],
+      ["rhythm", "Triplets, dots and ties", "Easy for a scanner to drop. Follow along in the PDF."],
+      ["acc", "Accidentals", "Sharps, flats and naturals inside the bar."],
+      ["oct", "Right octave", "Guitar music sounds an octave lower than written; check the first notes against the PDF."],
+      ["rep", "Repeats & endings", "Repeat signs, 1st/2nd endings, D.S. and Coda."],
+      ["part", "Correct part", "In a multi-part score, click the guitar or bass part's name."],
+      ["tab", "Fingering", "Does the tab match how you'd play it? Fix notes in the editor (Option/Alt + ↑/↓ moves a note to the next string)."],
+    ];
+    const list = h("div"), prog = h("div.tb-bar", h("i"));
+    function drawChecks(){ list.innerHTML = ""; let done = 0;
+      CHECKS.forEach(([k, t, d]) => { if (st.checks[k]) done++; TB.ap(list, h("div.tb-row", { style: { margin: "5px 0", alignItems: "flex-start", flexWrap: "nowrap" } },
+        TB.check("", st.checks[k], v => { st.checks[k] = v; save(); drawChecks(); }), h("div", h("b", t), h("span.tb-muted", " — " + d)))); });
+      prog.firstChild.style.width = (100 * done / CHECKS.length) + "%"; }
+    el.append(TB.card("3 · Proofread — no scanner is perfect", h("p.tb-muted", { style: { marginTop: 0 } }, "Play it back slowly while you follow the PDF. Tick each item when it's right:"), prog, list,
+      h("div.tb-row", { style: { marginTop: "6px" } }, TB.btn("Start a new checklist", () => { st.checks = {}; save(); drawChecks(); }))));
+
+    // 6 — save in the format you need
+    const row = (fmt, how, btn) => h("tr", h("td", { style: { textAlign: "left", fontWeight: 700 } }, fmt), h("td", { style: { textAlign: "left" } }, how), h("td", btn || ""));
+    el.append(TB.card("4 · Save in the format you need",
+      h("div.tb-scroll", h("table.tb-table",
+        h("tr", h("th", "Format"), h("th", "How"), h("th", "")),
+        row("Guitar Pro (.gp)", "After proofreading, save from FretLab — keeps your fixes and the tab. Opens in Guitar Pro 7/8 and TuxGuitar.", TB.btn("Save .gp", () => TB.clickMain("exGp"))),
+        row("MIDI (.mid)", "Save from FretLab — for GarageBand, BandLab or any DAW.", TB.btn("Save .mid", () => TB.clickMain("exMidi"))),
+        row("MusicXML", "Use the file the scanner made. (FretLab can't write MusicXML yet, so fixes made in FretLab go in the .gp file.)", ""),
+        row("MuseScore (.mscz)", "Halbestunde can export MSCZ directly. Or open the MusicXML in MuseScore 4 → File → Save.", ""))),
+      TB.tip("<b>Teachers:</b> scan once, proofread, then post the <b>.gp</b> file for students — everyone gets the same corrected notes and the fingering you approved.")));
+
+    drawApp(); drawChecks();
+  } });
+// list it right after Tab Creator
+(function(){ const i = TB.tools.findIndex(t => t.id === "scanner"); const t = TB.tools.splice(i, 1)[0]; TB.tools.splice(TB.tools.findIndex(x => x.id === "tabcreator") + 1, 0, t); })();
 })();
 
 </script>
