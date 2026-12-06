@@ -13,5 +13,8 @@ Works in Chrome, Edge, and Firefox on Chromebooks and laptops. The microphone an
 ## Opens
 Guitar Pro (.gp, .gp3–.gp7, .gpx), MusicXML (.xml, .musicxml, .mxl), and alphaTex (.txt).
 
+## Saves
+Guitar Pro (.gp), MIDI (.mid), **MusicXML (.musicxml — notation + tab, for MuseScore, Finale, Sibelius, Dorico, Flat, Noteflight)**, tab text (.txt), and PDF via Print.
+
 ## Credits
 Built on [alphaTab](https://www.alphatab.net/) (MPL-2.0) with the Bravura music font (SIL OFL) and the Sonivox sound bank.

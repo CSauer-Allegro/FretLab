@@ -358,7 +358,7 @@ html.tb-on,html.tb-on body{overflow:hidden}
 <body>
 <div id="app">
   <div id="menubar">
-    <div id="brand">Fret<span>Lab</span> <span class="badge">beta 0.8.2</span></div>
+    <div id="brand">Fret<span>Lab</span> <span class="badge">beta 0.8.3</span></div>
     <button id="openBtn" title="Open Guitar Pro, MusicXML, or alphaTex file">📂 Open</button>
     <input id="fileInput" type="file" hidden accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.capx,.txt,.atex,.alphatex">
     <button id="samplesBtn">🎸 Lessons</button>
@@ -2893,13 +2893,13 @@ function mergeTabStaff(tr){
   const tab = tr.staves[k];
   const key = (bi, b, p) => bi + "|" + b.playbackStart + "|" + p;
   const map = new Map();
-  tab.bars.forEach((bar, bi) => bar.voices.forEach(v => v.beats.forEach(b => b.notes.forEach(n => { if (n.string >= 1) map.set(key(bi, b, n.realValue), n); }))));
+  tab.bars.forEach((bar, bi) => bar.voices.forEach(v => v.beats.forEach(b => b.notes.slice().sort((p, q) => p.realValue - q.realValue || q.string - p.string).forEach(n => { if (n.string >= 1){ const k = key(bi, b, n.realValue); if (!map.has(k)) map.set(k, []); map.get(k).push(n); } }))));
   const notes = []; std.bars.forEach((bar, bi) => bar.voices.forEach(v => v.beats.forEach(b => b.notes.forEach(n => notes.push({ n, b, bi, p: n.realValue })))));
   std.stringTuning.tunings = tab.tuning.slice(); try { std.stringTuning.name = tab.stringTuning.name; } catch(_){}
   try { std.capo = tab.capo; } catch(_){}
   try { std.showTablature = true; std.showStandardNotation = true; } catch(_){}
   let copied = 0; const left = [];
-  notes.forEach(x => { const m = map.get(key(x.bi, x.b, x.p));
+  notes.forEach(x => { const m = (map.get(key(x.bi, x.b, x.p)) || []).shift();
     if (m){ x.n.string = m.string; x.n.fret = m.fret; try { if (m.isPalmMute) x.n.isPalmMute = true; if (m.isLetRing) x.n.isLetRing = true; } catch(_){} copied++; }
     else left.push(x); });
   // anything the TAB staff didn't cover: finger it around the copied notes on the same beat
@@ -4445,7 +4445,7 @@ TB.register({ id: "tabcreator", group: "play", icon: "✏️", name: "Tab Creato
   mount(el){
     TB.ap(el, TB.card(null, h("p", "FretLab's main screen is a full tab editor. Start a blank tab, click on a string line, and type fret numbers. Everything plays back, and you can save it as Guitar Pro, MIDI or print it as a PDF."),
       h("div.tb-row", TB.btn("➕ Start a blank tab", () => TB.clickMain("newBtn"), "tb-go tb-big"), TB.btn("✏️ Write tab as text", () => TB.clickMain("editBtn")), TB.btn("🎸 Open a lesson", () => TB.clickMain("samplesBtn")))),
-      TB.card("Handy keys in the editor", h("ul", h("li", "Click a beat on a string line, then type fret numbers."), h("li", "Arrow keys move; Option/Alt + ↑/↓ moves a note to the next string at the same pitch."), h("li", "Ctrl+Z undoes; 💾 Save keeps a Guitar Pro file; 🖨 Print → Save as PDF for a handout."), h("li", "Text mode (✏️ Text): techniques like ", h("code", "5.3{b (0 4)}"), " (bend), ", h("code", "7.2{h}"), " (hammer-on), ", h("code", "5.3{sl}"), " (slide), ", h("code", "12.1{nh}"), " (harmonic), ", h("code", "7.2{v}"), " (vibrato)."))),
+      TB.card("Handy keys in the editor", h("ul", h("li", "Click a beat on a string line, then type fret numbers."), h("li", "Arrow keys move; Option/Alt + ↑/↓ moves a note to the next string at the same pitch."), h("li", "Ctrl+Z undoes; 💾 Save keeps a Guitar Pro file; .musicxml saves for MuseScore, Finale, Sibelius and Dorico; 🖨 Print → Save as PDF for a handout."), h("li", "Text mode (✏️ Text): techniques like ", h("code", "5.3{b (0 4)}"), " (bend), ", h("code", "7.2{h}"), " (hammer-on), ", h("code", "5.3{sl}"), " (slide), ", h("code", "12.1{nh}"), " (harmonic), ", h("code", "7.2{v}"), " (vibrato)."))),
       TB.tip("Made something good with the Exercise Generator or Randomiser? Open it in the player, then edit it there."));
   } });
 
@@ -4668,14 +4668,239 @@ TB.register({ id: "scanner", group: "play", icon: "📄", name: "Sheet Music Sca
         h("tr", h("th", "Format"), h("th", "How"), h("th", "")),
         row("Guitar Pro (.gp)", "After proofreading, save from FretLab — keeps your fixes and the tab. Opens in Guitar Pro 7/8 and TuxGuitar.", TB.btn("Save .gp", () => TB.clickMain("exGp"))),
         row("MIDI (.mid)", "Save from FretLab — for GarageBand, BandLab or any DAW.", TB.btn("Save .mid", () => TB.clickMain("exMidi"))),
-        row("MusicXML", "Use the file the scanner made. (FretLab can't write MusicXML yet, so fixes made in FretLab go in the .gp file.)", ""),
-        row("MuseScore (.mscz)", "Halbestunde can export MSCZ directly. Or open the MusicXML in MuseScore 4 → File → Save.", ""))),
+        row("MusicXML", "After proofreading, save from FretLab — keeps your fixes, the notation and the tab. Opens in MuseScore, Finale, Sibelius, Dorico, Flat and Noteflight.", TB.btn("Save .musicxml", () => { TB.close(); window.fretlabMusicXML && window.fretlabMusicXML.save(); })),
+        row("MuseScore (.mscz)", "Save .musicxml from FretLab, open it in MuseScore 4, then File → Save. (Halbestunde can also export MSCZ directly.)", ""))),
       TB.tip("<b>Teachers:</b> scan once, proofread, then post the <b>.gp</b> file for students — everyone gets the same corrected notes and the fingering you approved.")));
 
     drawApp(); drawChecks();
   } });
 // list it right after Tab Creator
 (function(){ const i = TB.tools.findIndex(t => t.id === "scanner"); const t = TB.tools.splice(i, 1)[0]; TB.tools.splice(TB.tools.findIndex(x => x.id === "tabcreator") + 1, 0, t); })();
+})();
+
+// ---------- 🎼 MusicXML export (0.8.3) — score → MusicXML 4.0 (partwise, uncompressed) ----------
+// Guitar & bass parts are written the way Guitar Pro does it: a notation staff (written pitch, an octave up,
+// with <transpose octave-change="-1">) plus a TAB staff carrying the tuning and every note's string/fret,
+// so MuseScore, Guitar Pro, Finale, Sibelius, Dorico, Flat/Noteflight and FretLab itself keep the fingering.
+(function(){
+"use strict";
+const DIV = 960;   // alphaTab ticks per quarter note
+const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const TYPES = { "-4": "maxima", "-2": "breve", 1: "whole", 2: "half", 4: "quarter", 8: "eighth", 16: "16th", 32: "32nd", 64: "64th", 128: "128th", 256: "256th" };
+const LETTERS = ["C","D","E","F","G","A","B"], LPC = [0,2,4,5,7,9,11];
+const TONIC = ["Cb","Gb","Db","Ab","Eb","Bb","F","C","G","D","A","E","B","F#","C#"];
+const DYN = ["ppp","pp","p","mp","mf","f","ff","fff","pppp","ppppp","pppppp","ffff","fffff","ffffff","sf","sfp","sfpp","fp","rf","rfz","sfz","sffz","fz","n","pf","sfzp"];
+const ENDS = ["none","none","double","light-heavy"];
+
+function notatedTicks(bt){ const d = bt.duration; let t = d < 0 ? DIV * 4 * -d : DIV * 4 / d; let add = t / 2; for (let i = 0; i < (bt.dots || 0); i++){ t += add; add /= 2; }
+  if (bt.tupletNumerator > 0 && bt.tupletDenominator > 0 && bt.tupletNumerator !== bt.tupletDenominator) t = t * bt.tupletDenominator / bt.tupletNumerator; return Math.round(t); }
+// spelling: pitch classes of the key's major scale keep their scale spelling; others use sharps (sharp keys) or flats
+function speller(fifths){ const map = {}; const tonic = TONIC[Math.max(0, Math.min(14, fifths + 7))], L = LETTERS.indexOf(tonic[0]);
+  const tpc = (LPC[L] + (tonic.length > 1 ? (tonic[1] === "#" ? 1 : -1) : 0) + 12) % 12, steps = [0,2,4,5,7,9,11];
+  for (let i = 0; i < 7; i++){ const letter = LETTERS[(L + i) % 7], pc = (tpc + steps[i]) % 12; let alt = pc - LPC[LETTERS.indexOf(letter)]; if (alt > 6) alt -= 12; if (alt < -6) alt += 12; map[pc] = [letter, alt]; }
+  for (let pc = 0; pc < 12; pc++) if (!map[pc]){ const natural = LPC.indexOf(pc); if (natural >= 0) map[pc] = [LETTERS[natural], 0]; else if (fifths >= 0) map[pc] = [LETTERS[LPC.indexOf(pc - 1)], 1]; else map[pc] = [LETTERS[LPC.indexOf((pc + 1) % 12)], -1]; }
+  return midi => { const [l, a] = map[((midi % 12) + 12) % 12]; const oct = Math.round((midi - a - LPC[LETTERS.indexOf(l)]) / 12) - 1; return { step: l, alter: a, octave: oct }; }; }
+const pitchXml = (sp, tag) => `<${tag || "pitch"}><step>${sp.step}</step>${sp.alter ? `<alter>${sp.alter}</alter>` : ""}<octave>${sp.octave}</octave></${tag || "pitch"}>`;
+// common drum-kit positions on a 5-line percussion staff (GM note → display step/octave, notehead)
+const DRUMPOS = { 35: ["F",4], 36: ["F",4], 37: ["C",5,"x"], 38: ["C",5], 39: ["C",5,"x"], 40: ["C",5], 41: ["A",4], 43: ["A",4], 45: ["D",5], 47: ["D",5], 48: ["E",5], 50: ["E",5], 42: ["G",5,"x"], 44: ["D",4,"x"], 46: ["G",5,"circle-x"],
+  49: ["A",5,"x"], 57: ["A",5,"x"], 51: ["F",5,"x"], 59: ["F",5,"x"], 53: ["F",5,"diamond"], 52: ["B",5,"x"], 55: ["B",5,"x"], 54: ["B",4,"x"], 56: ["E",5,"triangle"], 69: ["B",4,"x"], 70: ["B",4,"x"], 75: ["A",4,"x"], 76: ["E",5,"x"], 77: ["E",5,"x"] };
+const GMDRUM = { 35: "Acoustic Bass Drum", 36: "Bass Drum", 37: "Side Stick", 38: "Snare", 39: "Hand Clap", 40: "Electric Snare", 41: "Low Floor Tom", 42: "Closed Hi-Hat", 43: "High Floor Tom", 44: "Pedal Hi-Hat", 45: "Low Tom", 46: "Open Hi-Hat", 47: "Low-Mid Tom", 48: "Hi-Mid Tom", 49: "Crash Cymbal", 50: "High Tom", 51: "Ride Cymbal", 52: "Chinese Cymbal", 53: "Ride Bell", 54: "Tambourine", 55: "Splash Cymbal", 56: "Cowbell", 57: "Crash Cymbal 2", 59: "Ride Cymbal 2", 69: "Cabasa", 70: "Maracas" };
+// chord symbols → <harmony>
+const KIND = { maj: ["major",""], min: ["minor","m"], dim: ["diminished","dim"], aug: ["augmented","aug"], sus2: ["suspended-second","sus2"], sus4: ["suspended-fourth","sus4"], p5: ["power","5"], six: ["major-sixth","6"], m6: ["minor-sixth","m6"],
+  dom7: ["dominant","7"], maj7: ["major-seventh","maj7"], m7: ["minor-seventh","m7"], m7b5: ["half-diminished","m7b5"], dim7: ["diminished-seventh","dim7"], mmaj7: ["major-minor","m(maj7)"], sus47: ["suspended-fourth","7sus4"],
+  add9: ["major","add9"], madd9: ["minor","m(add9)"], nine: ["dominant-ninth","9"], maj9: ["major-ninth","maj9"], m9: ["minor-ninth","m9"], s7s9: ["dominant","7#9"], aug7: ["augmented-seventh","7#5"] };
+function harmonyXml(name, staffNo){
+  const T = window.fretlabToolbox && window.fretlabToolbox.theory; const c = T && T.parseChord(name);
+  const stepAlt = s => `<root-step>${s[0]}</root-step>${s.length > 1 ? `<root-alter>${s[1] === "#" ? 1 : -1}</root-alter>` : ""}`;
+  if (!c || !KIND[c.q]) return `<direction placement="above"><direction-type><words>${esc(name)}</words></direction-type><staff>${staffNo}</staff></direction>`;
+  const k = KIND[c.q]; return `<harmony print-frame="no"><root>${stepAlt(c.root)}</root><kind text="${esc(k[1])}">${k[0]}</kind>${c.bass ? `<bass><bass-step>${c.bass[0]}</bass-step>${c.bass.length > 1 ? `<bass-alter>${c.bass[1] === "#" ? 1 : -1}</bass-alter>` : ""}</bass>` : ""}<staff>${staffNo}</staff></harmony>`;
+}
+function beamLevels(bt){ const d = bt.duration; return d >= 8 ? Math.round(Math.log2(d / 4)) : 0; }
+
+function exportScore(score, opts){
+  opts = opts || {}; const out = [], warn = [];
+  const tracks = score.tracks.filter(t => !opts.tracks || opts.tracks.includes(t.index));
+  const date = new Date().toISOString().slice(0, 10);
+  out.push(`<?xml version="1.0" encoding="UTF-8" standalone="no"?>`, `<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">`, `<score-partwise version="4.0">`);
+  if (score.subTitle) out.push(`<work><work-title>${esc(score.subTitle)}</work-title></work>`);
+  if (score.title) out.push(`<movement-title>${esc(score.title)}</movement-title>`);
+  out.push(`<identification>${score.artist ? `<creator type="composer">${esc(score.artist)}</creator>` : ""}${score.music && score.music !== score.artist ? `<creator type="arranger">${esc(score.music)}</creator>` : ""}${score.words ? `<creator type="lyricist">${esc(score.words)}</creator>` : ""}${score.copyright ? `<rights>${esc(score.copyright)}</rights>` : ""}<encoding><software>FretLab</software><encoding-date>${date}</encoding-date><supports element="accidental" type="no"/><supports element="beam" type="yes"/><supports element="stem" type="no"/></encoding></identification>`);
+  // ---- part list ----
+  const parts = tracks.map((tr, i) => { const id = "P" + (i + 1), st0 = tr.staves[0], perc = !!(st0 && st0.isPercussion); const used = new Map();
+    if (perc) tr.staves.forEach(st => st.bars.forEach(bar => bar.voices.forEach(v => v.beats.forEach(bt => bt.notes.forEach(n => { const m = drumMidi(tr, n); if (!used.has(m)) used.set(m, id + "-I" + (m + 1)); })))));
+    return { tr, id, perc, used }; });
+  out.push(`<part-list>`);
+  parts.forEach(p => { const pi = p.tr.playbackInfo, vol = Math.round((pi.volume == null ? 13 : pi.volume) / 16 * 100), pan = Math.round(((pi.balance == null ? 8 : pi.balance) - 8) / 8 * 90);
+    out.push(`<score-part id="${p.id}"><part-name>${esc(p.tr.name || "Part " + (p.tr.index + 1))}</part-name>${p.tr.shortName ? `<part-abbreviation>${esc(p.tr.shortName)}</part-abbreviation>` : ""}`);
+    if (p.perc){ [...p.used].forEach(([m, iid]) => out.push(`<score-instrument id="${iid}"><instrument-name>${esc(GMDRUM[m] || "Drum " + m)}</instrument-name></score-instrument>`)); [...p.used].forEach(([m, iid]) => out.push(`<midi-instrument id="${iid}"><midi-channel>10</midi-channel><midi-unpitched>${m + 1}</midi-unpitched><volume>${vol}</volume><pan>${pan}</pan></midi-instrument>`)); }
+    else out.push(`<score-instrument id="${p.id}-I1"><instrument-name>${esc(p.tr.name || "Instrument")}</instrument-name></score-instrument><midi-instrument id="${p.id}-I1"><midi-channel>${Math.min(16, (pi.primaryChannel || 0) + 1)}</midi-channel><midi-program>${(pi.program || 0) + 1}</midi-program><volume>${vol}</volume><pan>${pan}</pan></midi-instrument>`);
+    out.push(`</score-part>`); });
+  out.push(`</part-list>`);
+  // ---- parts ----
+  parts.forEach(p => out.push(partXml(score, p, warn)));
+  out.push(`</score-partwise>`);
+  return { xml: out.join("\n"), warnings: warn };
+}
+function drumMidi(tr, n){ const a = tr.percussionArticulations && tr.percussionArticulations[n.percussionArticulation]; return a && a.outputMidiNumber >= 0 ? a.outputMidiNumber : (n.percussionArticulation >= 0 ? n.percussionArticulation : 38); }
+
+function partXml(score, p, warn){
+  const top = p.id === "P1", tr = p.tr, o = [`<part id="${p.id}">`];
+  // xml staves: each alphaTab staff → notation (+ TAB for stringed staves)
+  const xs = []; tr.staves.forEach(st => { const S = st.tuning.length, stringed = !st.isPercussion && S > 0;
+    if (st.isPercussion) xs.push({ st, kind: "perc" }); else { if (st.showStandardNotation !== false || !stringed) xs.push({ st, kind: "std" }); if (stringed && (st.showTablature !== false || st.showStandardNotation === false)) xs.push({ st, kind: "tab" }); } });
+  if (!xs.length) xs.push({ st: tr.staves[0], kind: "std" });
+  xs.forEach((x, i) => { x.no = i + 1; });
+  let lastTime = null, lastKey = null, lastClef = {}, lastDyn = {}, inPM = {}, inRing = {}, tieOpen = new Set();
+  const nTot = score.masterBars.length;
+  score.masterBars.forEach((mb, bi) => {
+    const anac = bi === 0 && mb.isAnacrusis; const num = anac ? 0 : (score.masterBars[0].isAnacrusis ? bi : bi + 1);
+    const m = [`<measure number="${num}"${anac ? ' implicit="yes"' : ""}>`];
+    // left barline: forward repeat / ending start
+    const prevAlt = bi > 0 ? score.masterBars[bi - 1].alternateEndings : 0, nextAlt = bi < nTot - 1 ? score.masterBars[bi + 1].alternateEndings : 0;
+    const endNums = []; for (let k = 0; k < 8; k++) if (mb.alternateEndings & (1 << k)) endNums.push(k + 1);
+    if (mb.isRepeatStart || (mb.alternateEndings && prevAlt !== mb.alternateEndings)){ m.push(`<barline location="left">${mb.alternateEndings && prevAlt !== mb.alternateEndings ? `<ending number="${endNums.join(",")}" type="start">${endNums.join(", ")}.</ending>` : ""}${mb.isRepeatStart ? `<repeat direction="forward"/>` : ""}</barline>`); }
+    // attributes
+    const firstBar = xs[0].st.bars[bi] || {}; const ks = firstBar.keySignature || 0, kt = firstBar.keySignatureType === 1 ? "minor" : "major";
+    const at = []; if (bi === 0) at.push(`<divisions>${DIV}</divisions>`);
+    if (ks + kt !== lastKey){ at.push(`<key><fifths>${ks}</fifths><mode>${kt}</mode></key>`); lastKey = ks + kt; }
+    const ts = mb.timeSignatureNumerator + "/" + mb.timeSignatureDenominator;
+    if (ts !== lastTime){ at.push(`<time${mb.timeSignatureCommon ? ' symbol="common"' : ""}><beats>${mb.timeSignatureNumerator}</beats><beat-type>${mb.timeSignatureDenominator}</beat-type></time>`); lastTime = ts; }
+    if (bi === 0 && xs.length > 1) at.push(`<staves>${xs.length}</staves>`);
+    xs.forEach(x => { const bar = x.st.bars[bi]; if (!bar) return; let c;
+      if (x.kind === "tab") c = `<clef number="${x.no}"><sign>TAB</sign><line>5</line></clef>`;
+      else if (x.kind === "perc") c = `<clef number="${x.no}"><sign>percussion</sign></clef>`;
+      else { const sign = ({ 1: ["C",3], 2: ["C",4], 3: ["F",4], 4: ["G",2] })[bar.clef] || ["G",2]; const oc = ({ 0: 2, 1: 1, 3: -1, 4: -2 })[bar.clefOttava] || 0; c = `<clef number="${x.no}"><sign>${sign[0]}</sign><line>${sign[1]}</line>${oc ? `<clef-octave-change>${oc}</clef-octave-change>` : ""}</clef>`; }
+      if (lastClef[x.no] !== c){ at.push(c); lastClef[x.no] = c; } });
+    if (bi === 0){ xs.forEach(x => { if (x.kind === "tab"){ const lowHigh = x.st.tuning.slice().reverse(), sp = speller(0);
+        at.push(`<staff-details number="${x.no}"><staff-lines>${lowHigh.length}</staff-lines>${lowHigh.map((mi, k) => { const s = sp(mi); return `<staff-tuning line="${k + 1}"><tuning-step>${s.step}</tuning-step>${s.alter ? `<tuning-alter>${s.alter}</tuning-alter>` : ""}<tuning-octave>${s.octave}</tuning-octave></staff-tuning>`; }).join("")}${x.st.capo ? `<capo>${x.st.capo}</capo>` : ""}</staff-details>`); }
+        else if (x.kind === "perc") at.push(`<staff-details number="${x.no}"><staff-lines>5</staff-lines></staff-details>`); });
+      const dt = (xs.find(x => x.kind !== "perc") || {}).st; const d = dt ? dt.displayTranspositionPitch || 0 : 0;
+      if (d){ const oct = Math.trunc(d / 12), ch = d - oct * 12, dia = Math.round(ch * 7 / 12); at.push(`<transpose><diatonic>${dia}</diatonic><chromatic>${ch}</chromatic>${oct ? `<octave-change>${oct}</octave-change>` : ""}</transpose>`); } }
+    if (at.length) m.push(`<attributes>${at.join("")}</attributes>`);
+    // directions at the bar start: rehearsal marks, tempo, coda/segno
+    const dir = [];
+    if (top && mb.section) dir.push(`<direction placement="above"><direction-type><rehearsal>${esc(mb.section.marker || mb.section.text || "")}</rehearsal></direction-type>${mb.section.text && mb.section.marker ? `<direction-type><words>${esc(mb.section.text)}</words></direction-type>` : ""}<staff>1</staff></direction>`);
+    const tempos = (mb.tempoAutomations || []).slice(); if (bi === 0 && !tempos.length) tempos.push({ value: score.tempo || 120, ratioPosition: 0 });
+    const barLen = Math.round(DIV * 4 * mb.timeSignatureNumerator / mb.timeSignatureDenominator);
+    if (top) tempos.forEach(t => { const off = Math.round((t.ratioPosition || 0) * barLen); dir.push(`<direction placement="above"><direction-type><metronome parentheses="no"><beat-unit>quarter</beat-unit><per-minute>${Math.round(t.value)}</per-minute></metronome></direction-type>${off ? `<offset sound="yes">${off}</offset>` : ""}<staff>1</staff><sound tempo="${Math.round(t.value)}"/></direction>`); });
+    if (top && mb.directions && mb.directions.size){ const D = window.alphaTab && alphaTab.model.Direction; mb.directions.forEach(d => { const name = D ? D[d] : String(d);
+      if (/Segno/.test(name) && /^Target/.test(name)) dir.push(`<direction placement="above"><direction-type><segno/></direction-type><staff>1</staff><sound segno="segno"/></direction>`);
+      else if (/Coda/.test(name) && /^Target/.test(name)) dir.push(`<direction placement="above"><direction-type><coda/></direction-type><staff>1</staff><sound coda="coda"/></direction>`);
+      else if (/^Jump/.test(name) || name === "TargetFine"){ const w = name === "TargetFine" ? "Fine" : name.replace("JumpDaCapo", "D.C.").replace("JumpDalSegnoSegno", "D.S.S.").replace("JumpDalSegno", "D.S.").replace("JumpDaDoubleCoda", "To Double Coda").replace("JumpDaCoda", "To Coda").replace("AlDoubleCoda", " al Double Coda").replace("AlCoda", " al Coda").replace("AlFine", " al Fine");
+        dir.push(`<direction placement="above"><direction-type><words>${esc(w)}</words></direction-type><staff>1</staff></direction>`); } }); }
+    if (top) if (mb.tripletFeel && bi === 0 || (mb.tripletFeel && bi > 0 && score.masterBars[bi - 1].tripletFeel !== mb.tripletFeel)) dir.push(`<direction placement="above"><direction-type><words>Swing</words></direction-type><staff>1</staff></direction>`);
+    m.push(...dir);
+    // notes, staff by staff, voice by voice (backup between)
+    let first = true, adv = 0;
+    xs.forEach(x => { const bar = x.st.bars[bi]; if (!bar) return;
+      const voices = bar.voices.filter(v => !v.isEmpty && v.beats.some(b => !b.isEmpty));
+      if (!voices.length){ if (!first && adv) m.push(`<backup><duration>${adv}</duration></backup>`); first = false; adv = barLen;
+        m.push(`<note${x.kind === "tab" ? ' print-object="no"' : ""}><rest measure="yes"/><duration>${barLen}</duration><voice>${(x.no - 1) * 4 + 1}</voice><staff>${x.no}</staff></note>`); return; }
+      voices.forEach((v, vi) => { if (!first && adv) m.push(`<backup><duration>${adv}</duration></backup>`); first = false;
+        const voiceNo = (x.no - 1) * 4 + vi + 1; let pos = 0; const sp = speller(bar.keySignature || 0);
+        const beats = v.beats.filter(b => !b.isEmpty);
+        // beams (notation staff only): group by beat (quarter in x/4, dotted quarter in compound x/8)
+        const grp = mb.timeSignatureDenominator === 8 && mb.timeSignatureNumerator % 3 === 0 ? DIV * 1.5 : mb.timeSignatureDenominator === 8 ? DIV / 2 : DIV * 4 / mb.timeSignatureDenominator;
+        const starts = []; { let t = 0; beats.forEach(b => { starts.push(t); if (!b.graceType) t += notatedTicks(b); }); }
+        const beamable = (k) => { const b = beats[k]; return b && !b.graceType && b.notes.length && beamLevels(b) > 0; };
+        const sameGroup = (a, b2) => Math.floor(starts[a] / grp) === Math.floor(starts[b2] / grp) && Math.floor((starts[b2] + notatedTicks(beats[b2]) - 1) / grp) === Math.floor(starts[a] / grp);
+        beats.forEach((bt, k) => {
+          const isGrace = !!bt.graceType, dur = notatedTicks(bt), type = TYPES[bt.duration] || "quarter";
+          if (!isGrace && bt.displayStart > pos + 1){ m.push(`<forward><duration>${bt.displayStart - pos}</duration><voice>${voiceNo}</voice><staff>${x.no}</staff></forward>`); pos = bt.displayStart; }   // voice starts later in the bar
+          // per-beat directions (notation / first staff only): chord names, text, dynamics, palm mute / let ring
+          if (x.kind !== "tab"){
+            if (bt.chordId && x.st.chords){ const ch = x.st.chords.get ? x.st.chords.get(bt.chordId) : x.st.chords[bt.chordId]; if (ch && ch.name && vi === 0) m.push(harmonyXml(ch.name, x.no)); }
+            if (bt.text) m.push(`<direction placement="above"><direction-type><words>${esc(bt.text)}</words></direction-type><voice>${voiceNo}</voice><staff>${x.no}</staff></direction>`);
+            const dk = x.no + ":" + vi; if (vi === 0 && bt.notes.length && lastDyn[dk] != null && bt.dynamics !== lastDyn[dk] && DYN[bt.dynamics]) m.push(`<direction placement="below"><direction-type><dynamics><${DYN[bt.dynamics]}/></dynamics></direction-type><staff>${x.no}</staff></direction>`);
+            if (vi === 0 && bt.notes.length) lastDyn[dk] = bt.dynamics;
+            const pm = bt.isPalmMute || bt.notes.some(n => n.isPalmMute), ring = bt.isLetRing || bt.notes.some(n => n.isLetRing);
+            if (pm && !inPM[dk]) m.push(`<direction placement="above"><direction-type><words>P.M.</words></direction-type><staff>${x.no}</staff></direction>`); if (bt.notes.length || !pm) inPM[dk] = pm;
+            if (ring && !inRing[dk]) m.push(`<direction placement="above"><direction-type><words>let ring</words></direction-type><staff>${x.no}</staff></direction>`); if (bt.notes.length || !ring) inRing[dk] = ring;
+          }
+          const tupStart = bt.tupletGroup && bt.tupletGroup.beats && bt.tupletGroup.beats[0] === bt && bt.tupletNumerator !== bt.tupletDenominator && bt.tupletGroup.beats.length > 1;
+          const tupStop = bt.tupletGroup && bt.tupletGroup.beats && bt.tupletGroup.beats[bt.tupletGroup.beats.length - 1] === bt && bt.tupletNumerator !== bt.tupletDenominator && bt.tupletGroup.beats.length > 1;
+          const timeMod = bt.tupletNumerator > 0 && bt.tupletDenominator > 0 && bt.tupletNumerator !== bt.tupletDenominator ? `<time-modification><actual-notes>${bt.tupletNumerator}</actual-notes><normal-notes>${bt.tupletDenominator}</normal-notes></time-modification>` : "";
+          const dots = "<dot/>".repeat(bt.dots || 0);
+          // beams
+          let beamXml = "";
+          if (x.kind === "std" && beamable(k)){ const L = beamLevels(bt); const prevOk = beamable(k - 1) && sameGroup(k - 1, k), nextOk = beamable(k + 1) && sameGroup(k, k + 1);
+            if (prevOk || nextOk) for (let lv = 1; lv <= Math.min(L, 6); lv++){ const p = prevOk && beamLevels(beats[k - 1]) >= lv, n = nextOk && beamLevels(beats[k + 1]) >= lv;
+              const s = p && n ? "continue" : p ? "end" : n ? "begin" : (lv > 1 ? (prevOk ? "backward hook" : "forward hook") : null); if (s) beamXml += `<beam number="${lv}">${s}</beam>`; } }
+          if (!bt.notes.length){   // rest
+            if (!isGrace) m.push(`<note${x.kind === "tab" ? ' print-object="no"' : ""}><rest/><duration>${dur}</duration><voice>${voiceNo}</voice><type>${type}</type>${dots}${timeMod}<staff>${x.no}</staff>${tupStart || tupStop || bt.fermata ? `<notations>${tupStart ? `<tuplet type="start" bracket="yes"/>` : ""}${tupStop ? `<tuplet type="stop"/>` : ""}${bt.fermata ? "<fermata/>" : ""}</notations>` : ""}</note>`);
+            if (!isGrace) pos += dur; return; }
+          const notes = bt.notes.slice().sort((a, b) => a.realValue - b.realValue || b.string - a.string);
+          notes.forEach((n, ni) => {
+            const nm = []; const tied = n.isTieDestination, tieStart = !!n.tieDestination;
+            const parts = [];
+            if (isGrace) parts.push(bt.graceType === 2 ? `<grace slash="yes"/>` : `<grace/>`);
+            if (ni > 0) parts.push(`<chord/>`);
+            let head = "";
+            if (x.kind === "perc"){ const mi = drumMidi(tr, n), dp = DRUMPOS[mi] || ["C",5]; parts.push(`<unpitched><display-step>${dp[0]}</display-step><display-octave>${dp[1]}</display-octave></unpitched>`); if (dp[2]) head = dp[2];
+              if (!isGrace) parts.push(`<duration>${dur}</duration>`); parts.push(`<instrument id="${p.used.get(mi)}"/>`); }
+            else { const written = n.realValue - (x.st.displayTranspositionPitch || 0); parts.push(pitchXml(sp(written))); if (!isGrace) parts.push(`<duration>${dur}</duration>`);
+              if (tied) parts.push(`<tie type="stop"/>`); if (tieStart) parts.push(`<tie type="start"/>`); }
+            parts.push(`<voice>${voiceNo}</voice><type>${type}</type>${dots}${timeMod}`);
+            if (n.isDead && x.kind !== "perc") head = "x";
+            if (head) parts.push(`<notehead>${head}</notehead>`); else if (n.isGhost) parts.push(`<notehead parentheses="yes">normal</notehead>`);
+            parts.push(`<staff>${x.no}</staff>`);
+            if (ni === 0 && beamXml) parts.push(beamXml);
+            // notations
+            const tech = [], art = [], orn = [], other = [];
+            if (tied) other.push(`<tied type="stop"/>`); if (tieStart) other.push(`<tied type="start"/>`);
+            if (x.kind !== "perc" && n.string >= 1 && x.st.tuning.length){ tech.push(`<string>${x.st.tuning.length - n.string + 1}</string><fret>${n.fret}</fret>`); }
+            if (x.kind !== "tab"){
+              if (n.isHammerPullOrigin && n.hammerPullDestination){ const up = n.hammerPullDestination.realValue >= n.realValue; tech.push(up ? `<hammer-on type="start">H</hammer-on>` : `<pull-off type="start">P</pull-off>`); other.push(`<slur type="start" number="${ni + 1}"/>`); }
+              if (n.hammerPullOrigin){ const up = n.realValue >= n.hammerPullOrigin.realValue; tech.push(up ? `<hammer-on type="stop"/>` : `<pull-off type="stop"/>`); other.push(`<slur type="stop" number="${ni + 1}"/>`); }
+              if ((n.slideOutType === 1 || n.slideOutType === 2) && n.slideTarget) other.push(`<slide type="start" number="${ni + 1}" line-type="solid"/>`);
+              if (n.slideOrigin && (n.slideOrigin.slideOutType === 1 || n.slideOrigin.slideOutType === 2)) other.push(`<slide type="stop" number="${ni + 1}" line-type="solid"/>`);
+              if (n.slideOutType === 3) art.push(`<doit/>`); if (n.slideOutType === 4 || n.slideOutType === 5) art.push(`<falloff/>`);
+              if (n.slideInType === 1) art.push(`<scoop/>`); if (n.slideInType === 2) art.push(`<plop/>`);
+              const bp = n.bendPoints || []; if (bp.length){ const max = Math.max(...bp.map(q => q.value)), firstV = bp[0].value, lastV = bp[bp.length - 1].value;
+                if (max > 0){ tech.push(`<bend><bend-alter>${max / 2}</bend-alter>${firstV > 0 ? "<pre-bend/>" : ""}</bend>`); if (lastV < max) tech.push(`<bend><bend-alter>${(lastV - max) / 2}</bend-alter><release/></bend>`); } }
+              if (n.harmonicType) tech.push(n.harmonicType === 1 ? `<harmonic><natural/></harmonic>` : `<harmonic><artificial/></harmonic>`);
+              if (n.isStaccato) art.push(`<staccato/>`); if (n.accentuated === 1) art.push(`<accent/>`); if (n.accentuated === 2) art.push(`<strong-accent/>`); if (n.accentuated === 3) art.push(`<tenuto/>`);
+              if ((n.vibrato || bt.vibrato) && ni === notes.length - 1) orn.push(`<wavy-line type="start"/><wavy-line type="stop"/>`);
+              if (n.trillValue > 0) orn.push(`<trill-mark/>`);
+              if (ni === 0 && bt.pickStroke === 1) tech.push(`<up-bow/>`); if (ni === 0 && bt.pickStroke === 2) tech.push(`<down-bow/>`);
+              if (ni === 0 && tupStart) other.push(`<tuplet type="start" bracket="yes"/>`); if (ni === 0 && tupStop) other.push(`<tuplet type="stop"/>`);
+              if (ni === 0 && bt.fermata) other.push(`<fermata/>`);
+            }
+            const nots = other.join("") + (orn.length ? `<ornaments>${orn.join("")}</ornaments>` : "") + (tech.length ? `<technical>${tech.join("")}</technical>` : "") + (art.length ? `<articulations>${art.join("")}</articulations>` : "");
+            if (nots) parts.push(`<notations>${nots}</notations>`);
+            if (ni === 0 && x.kind === "std" && bt.lyrics && vi === 0) bt.lyrics.forEach((ly, li) => { if (ly && String(ly).trim()) parts.push(`<lyric number="${li + 1}"><syllabic>single</syllabic><text>${esc(String(ly).trim())}</text></lyric>`); });
+            if ((n.isPalmMute || bt.isPalmMute) && x.kind !== "perc") parts.push(`<play><mute>palm</mute></play>`);
+            m.push(`<note>${parts.join("")}</note>`);
+          });
+          if (!isGrace) pos += dur;
+        });
+        if (pos < barLen && !anac){ m.push(`<forward><duration>${barLen - pos}</duration><voice>${voiceNo}</voice><staff>${x.no}</staff></forward>`); pos = barLen; }
+        if (pos > barLen + 1 && !warn.includes("overfull")) warn.push("overfull");
+        adv = pos;
+      });
+    });
+    // right barline: repeat end / ending stop / double bar / final
+    const endStop = mb.alternateEndings && nextAlt !== mb.alternateEndings;
+    if (mb.repeatCount > 0 || endStop || mb.isDoubleBar || bi === nTot - 1){
+      const style = mb.repeatCount > 0 || bi === nTot - 1 ? "light-heavy" : mb.isDoubleBar ? "light-light" : null;
+      m.push(`<barline location="right">${style ? `<bar-style>${style}</bar-style>` : ""}${endStop ? `<ending number="${endNums.join(",")}" type="${mb.repeatCount > 0 ? "stop" : "discontinue"}"/>` : ""}${mb.repeatCount > 0 ? `<repeat direction="backward" times="${Math.max(2, mb.repeatCount)}"/>` : ""}</barline>`); }
+    m.push(`</measure>`); o.push(m.join(""));
+  });
+  o.push(`</part>`); return o.join("\n");
+}
+
+// ---- UI: a ".musicxml" button next to .gp / .mid, plus a hook for the Toolbox ----
+function saveCurrent(){
+  const api = window.fretlabApi; if (!api || !api.score){ return; }
+  try { const r = exportScore(api.score); const name = (api.score.title || "untitled").replace(/[\\/:*?"<>|]+/g, "").trim() || "untitled";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.xml], { type: "application/vnd.recordare.musicxml+xml" })); a.download = name + ".musicxml"; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    const t = document.getElementById("toast"); if (t){ t.textContent = "🎼 Saved " + name + ".musicxml — opens in MuseScore, Finale, Sibelius, Dorico, Flat, Noteflight and Guitar Pro."; t.style.display = "block"; setTimeout(() => t.style.display = "none", 4000); } }
+  catch(e){ console.error(e); const t = document.getElementById("toast"); if (t){ t.textContent = "MusicXML export failed: " + e.message; t.style.display = "block"; setTimeout(() => t.style.display = "none", 5000); } }
+}
+window.fretlabMusicXML = { exportScore, save: saveCurrent };
+function addButton(){ const mid = document.getElementById("exMidi"); if (!mid || document.getElementById("exXml")) return;
+  const b = document.createElement("button"); b.id = "exXml"; b.textContent = ".musicxml"; b.title = "Save as MusicXML — opens in MuseScore, Finale, Sibelius, Dorico, Flat, Noteflight and Guitar Pro (keeps notation and tab)"; b.onclick = saveCurrent; mid.after(b); }
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addButton); else addButton();
 })();
 
 </script>
