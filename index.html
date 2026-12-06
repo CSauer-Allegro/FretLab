@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FretLab Beta — Guitar Practice Studio</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"%3E%3Crect width="512" height="512" rx="112" fill="#16191e"/%3E%3Cpath d="M256 64C392 64 448 122 448 204C448 306 334 414 256 456C178 414 64 306 64 204C64 122 120 64 256 64Z" fill="#f0a030"/%3E%3Cg fill="#16191e"%3E%3Crect x="196" y="146" width="50" height="210" rx="8"/%3E%3Crect x="196" y="146" width="140" height="46" rx="8"/%3E%3Crect x="196" y="236" width="106" height="42" rx="8"/%3E%3C/g%3E%3Cg stroke="#16191e" stroke-width="10" stroke-linecap="round" opacity=".35"%3E%3Cline x1="120" y1="372" x2="392" y2="372"/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#16191e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FretLab">
+<meta name="description" content="FretLab — a free guitar and bass practice studio: tab and notation playback, loop and speed trainer, tuner, scored practice recordings and a toolbox of practice tools.">
+<script>if (location.protocol === "https:" || location.hostname === "localhost") { [["manifest","manifest.webmanifest"],["apple-touch-icon","icons/apple-touch-icon.png"]].forEach(function(a){ var l = document.createElement("link"); l.rel = a[0]; l.href = a[1]; document.head.appendChild(l); }); }</script>
 <style>
 :root{
   --bg:#1f2329; --panel:#2a2f37; --panel2:#323844; --line:#3d4451; --text:#e8ebf0; --muted:#9aa3b2;
@@ -353,12 +360,32 @@ html.tb-on,html.tb-on body{overflow:hidden}
 .tb-canvas{width:100%;height:200px;background:#0f1216;border:1px solid var(--line);border-radius:10px;display:block}
 @media (max-width:820px){.tb-body{grid-template-columns:1fr}#tbNav{display:none}#tbJump{display:block}.tb-hint{display:none}#tbMain{padding:12px}.tb-strum,.tb-count{grid-template-columns:repeat(8,1fr)}}
 .tb-ans button.on{border-color:var(--accent);background:#2c2417;color:#ffd9a0}
+
+/* ===== 0.9 layout: never wider than the screen; compact on short Chromebook screens ===== */
+#app{grid-template-columns:minmax(0,1fr)}
+#main{grid-template-columns:240px minmax(0,1fr)}
+#main.editing{grid-template-columns:240px minmax(0,1fr) 420px}
+#sheetWrap,#menubar,#transport,#fretPanel{min-width:0}
+@media (max-height:820px){
+  #menubar{padding:4px 10px;gap:4px;row-gap:4px}
+  #menubar button{padding:4px 7px}
+  #menubar select{padding:3px 4px}
+  #transport{padding:4px 10px;gap:6px}
+  #transport button{padding:4px 8px}
+  #playBtn{height:30px;width:42px}
+  #lcd{padding:3px 8px;min-width:190px}
+  .group{padding:1px 5px}
+  #fretPanel{padding:2px 12px}
+  #fretboard{height:76px}
+  #chordName{font-size:18px;min-width:90px}
+  #sheet{margin:8px auto}
+}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="menubar">
-    <div id="brand">Fret<span>Lab</span> <span class="badge">beta 0.8.3</span></div>
+    <div id="brand">Fret<span>Lab</span> <span class="badge">beta 0.9</span></div>
     <button id="openBtn" title="Open Guitar Pro, MusicXML, or alphaTex file">📂 Open</button>
     <input id="fileInput" type="file" hidden accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.capx,.txt,.atex,.alphatex">
     <button id="samplesBtn">🎸 Lessons</button>
@@ -828,7 +855,7 @@ function init(scriptUrl){
   api.playerFinished.on(() => { if(trainer.on && !api.isLooping) stopTrainer("Finished."); if (recState === "rec" && !api.isLooping && perf.on) setTimeout(() => { if (recState === "rec") stopRecording(); }, 1200); });   // scored take: stop at the end of the song
 
   wireUi();
-  loadTex(window.SAMPLES[1].tex); // start with the C major scale
+  if (!/[#&](lesson|song|tex|gp|tool)=/.test(location.hash)){ loadTex(window.SAMPLES[1].tex); window.__fretlabLesson = 1; } // start with the C major scale (unless a link asks for something else)
   restoreSoundBank();
 }
 
@@ -875,7 +902,7 @@ const VOICE_GROUPS = [
 function voiceOptions(cur){
   const listed = new Set(VOICE_GROUPS.flatMap(g => g[1]));
   let h = VOICE_GROUPS.map(([g, ps]) => `<optgroup label="${g}">` + ps.map(p => `<option value="${p}"${p===cur?" selected":""}>${GM[p]}</option>`).join("") + "</optgroup>").join("");
-  h += `<optgroup label="All instruments">` + GM.map((n, p) => listed.has(p) ? "" : `<option value="${p}"${p===cur?" selected":""}>${p+1}. ${n}</option>`).join("") + "</optgroup>";
+  h += `<optgroup label="All instruments">` + GM.map((n, p) => listed.has(p) ? "" : `<option value="${p}"${p===cur?" selected":""}>${n}</option>`).join("") + "</optgroup>";
   return h;
 }
 function isDrums(tr){ return tr.staves.some(st => st.isPercussion) || tr.playbackInfo.primaryChannel === 9; }
@@ -1630,7 +1657,7 @@ function addEffect(fx){
 function scheduleLive(){ if (!$("liveChk").checked) return; clearTimeout(liveTimer); liveTimer = setTimeout(applyTex, 700); }
 
 // ---------- files ----------
-function openFile(file){
+function openFile(file){ window.__fretlabLesson = -1;
   if (dirty && !confirmDiscard()) return;
   const name = file.name.toLowerCase(); fileBase = file.name.replace(/\.[^.]+$/, "");
   const reader = new FileReader();
@@ -1712,7 +1739,7 @@ function wireUi(){
   window.SAMPLES.forEach(sm => {
     const d = document.createElement("div"); d.className = "sampleItem";
     d.innerHTML = `<span>${esc(sm.name)}</span><span class="badge">${esc(sm.level)}</span>`;
-    d.onclick = () => { if (dirty && !confirmDiscard()) return; api.stop(); loadTex(sm.tex); $("samplesModal").classList.remove("show"); };
+    d.onclick = () => { if (dirty && !confirmDiscard()) return; api.stop(); loadTex(sm.tex); window.__fretlabLesson = window.SAMPLES.indexOf(sm); $("samplesModal").classList.remove("show"); };
     list.appendChild(d);
   });
   $("samplesBtn").onclick = () => $("samplesModal").classList.add("show");
@@ -2913,6 +2940,7 @@ function mergeTabStaff(tr){
 function autoTabScore(sc){
   const merged = []; sc.tracks.forEach(tr => { const r = mergeTabStaff(tr); if (r) merged.push(r); });
   const done = []; sc.tracks.forEach(tr => { if (autoTabWanted(tr, sc)){ const r = autoTabTrack(tr); if (r) done.push(r); } });
+  sc.tracks.forEach(tr => { if (!tr.name || !tr.name.trim()){ const st = tr.staves[0]; tr.name = isDrums(tr) ? "Drums" : isBass(tr) ? "Bass" : (st && st.tuning.length ? "Guitar" : "Part " + (tr.index + 1)); } });
   sc.tracks.forEach(tr => { const st = tr.staves[0];   // Guitar Pro MusicXML: the instrument isn't read, so tab parts would play as piano
     if (st && !isDrums(tr) && st.tuning.length && tr.playbackInfo.program === 0) setVoice(tr, st.tuning.length <= 5 ? 33 : 24); });
   if (merged.length && !done.length) setTimeout(() => {
@@ -2937,6 +2965,19 @@ function ensureStudentPart(){
   return false;
 }
 window.fretlabAutoTab = { mergeTabStaff, autoTabScore, autoTabTrack, ensureStudentPart, build: () => perfBuild() };
+window.fretlabApp = {
+  api: () => api, setSpeed, showTracks, loadTex, openFile, isDirty: () => dirty, setDirty,
+  selectPart(i){ if (!api.score || !api.score.tracks[i]) return false; currentTrackIndex = i; showTracks([i]); return true; },
+  loopBars(a, b){   // 0-based master bar indexes, inclusive; uses the repeat-unrolled tick cache like Game mode
+    if (!api.score || !api.tickCache) return false; const L = api.tickCache.masterBars; const first = L.find(x => x.masterBar.index === a), last = first && L.find(x => x.masterBar.index === b && x.start >= first.start);
+    if (!first || !last) return false; api.playbackRange = { startTick: first.start, endTick: last.end }; try { api.tickPosition = first.start; } catch(_){}
+    try { const st = api.score.tracks[currentTrackIndex].staves[0], v1 = st.bars[a].voices[0].beats, v2 = st.bars[b].voices[0].beats; api.highlightPlaybackRange(v1[0], v2[v2.length - 1]); } catch(_){}
+    api.isLooping = true; $("loopBtn").classList.add("on"); return true; },
+  loopRange(){ const r = api.playbackRange; if (!r || !api.tickCache) return null; const L = api.tickCache.masterBars; const a = L.find(x => r.startTick >= x.start && r.startTick < x.end), b = L.find(x => r.endTick > x.start && r.endTick <= x.end + 1); return a && b ? [a.masterBar.index, b.masterBar.index] : null; },
+  gpBytes: () => new at.exporter.Gp7Exporter().export(api.score, api.settings),
+  currentPart: () => currentTrackIndex, speed: () => Number($("speed").value),
+};
+
 
 })();
 </script>
@@ -4901,6 +4942,143 @@ window.fretlabMusicXML = { exportScore, save: saveCurrent };
 function addButton(){ const mid = document.getElementById("exMidi"); if (!mid || document.getElementById("exXml")) return;
   const b = document.createElement("button"); b.id = "exXml"; b.textContent = ".musicxml"; b.title = "Save as MusicXML — opens in MuseScore, Finale, Sibelius, Dorico, Flat, Noteflight and Guitar Pro (keeps notation and tab)"; b.onclick = saveCurrent; mid.after(b); }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addButton); else addButton();
+})();
+
+// ---------- 📲 0.9: installable app (website only) · open files from the Chromebook Files app · assignment links ----------
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const toast = (msg, ms) => { const t = $("toast"); if (!t) return; t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms || 4000); };
+const SITE = "https://csauer-allegro.github.io/FretLab/";
+const onSite = location.protocol === "https:" || location.hostname === "localhost";
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+// ---- installable app: service worker + Install button ----
+if (onSite && "serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e)));
+let deferred = null;
+function installBtn(){ let b = $("installBtn"); if (b) return b; const ref = $("toolBtn") || $("tunerBtn"); if (!ref) return null;
+  b = document.createElement("button"); b.id = "installBtn"; b.textContent = "⬇ Install"; b.title = "Install FretLab as an app — its own icon, opens without the internet, updates itself"; b.style.display = "none"; ref.before(b);
+  b.onclick = async () => {
+    if (deferred){ deferred.prompt(); const r = await deferred.userChoice.catch(() => ({})); if (r && r.outcome === "accepted") b.style.display = "none"; deferred = null; return; }
+    if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && "ontouchend" in document) toast("On iPad/iPhone: tap the Share button (□↑) in Safari → ‘Add to Home Screen’.", 7000);
+    else toast("Use the install icon at the right end of Chrome's address bar, or ⋮ menu → ‘Install FretLab’.", 7000); };
+  return b; }
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; const b = installBtn(); if (b) b.style.display = ""; });
+addEventListener("appinstalled", () => { const b = $("installBtn"); if (b) b.style.display = "none"; toast("✅ FretLab is installed — find it with your other apps.", 5000); });
+addEventListener("DOMContentLoaded", () => { if (onSite && !standalone() && /iPad|iPhone|iPod/.test(navigator.userAgent + (("ontouchend" in document && /Macintosh/.test(navigator.userAgent)) ? "iPad" : ""))){ const b = installBtn(); if (b) b.style.display = ""; } });
+if (document.readyState !== "loading") setTimeout(() => document.dispatchEvent(new Event("DOMContentLoaded")), 0);
+
+// ---- installed app on a Chromebook: "Open with FretLab" from the Files app ----
+if ("launchQueue" in window) window.launchQueue.setConsumer(async params => { if (!params.files || !params.files.length) return;
+  const f = await params.files[0].getFile(); const go = () => window.fretlabApp ? window.fretlabApp.openFile(f) : setTimeout(go, 200); go(); });
+
+// ---- assignment links:  …/FretLab/#lesson=3&speed=70&loop=5-8&part=1&view=tab&countin=1&tool=shapes ----
+const b64u = { enc(bytes){ let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); },
+  dec(str){ const s = atob(str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4)); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; } };
+async function deflate(text){ const cs = new CompressionStream("deflate-raw"); const w = cs.writable.getWriter(); w.write(new TextEncoder().encode(text)); w.close(); return new Uint8Array(await new Response(cs.readable).arrayBuffer()); }
+async function inflate(bytes){ const ds = new DecompressionStream("deflate-raw"); const w = ds.writable.getWriter(); w.write(bytes); w.close(); return new TextDecoder().decode(await new Response(ds.readable).arrayBuffer()); }
+function parseHash(h){ const o = {}; (h || "").replace(/^#/, "").split("&").forEach(kv => { if (!kv) return; const i = kv.indexOf("="); const k = i < 0 ? kv : kv.slice(0, i), v = i < 0 ? "1" : kv.slice(i + 1); try { o[decodeURIComponent(k)] = decodeURIComponent(v); } catch(_){ o[k] = v; } }); return o; }
+const HAS_CONTENT = o => o.lesson || o.song || o.tex || o.gp;
+function waitRender(api, ms){ return new Promise(res => { let done = false; const fin = () => { if (done) return; done = true; try { api.renderFinished.off(fin); } catch(_){} setTimeout(res, 250); }; try { api.renderFinished.on(fin); } catch(_){} setTimeout(fin, ms || 6000); }); }
+async function applyLink(o){
+  const A = window.fretlabApp; if (!A || !A.api() || !window.SAMPLES){ setTimeout(() => applyLink(o), 150); return; } const api = A.api();
+  const name = (o.name || (o.song ? decodeURIComponent(String(o.song).split("/").pop()).replace(/\.[^.]+$/, "") : "") || "Assignment").replace(/[\\/:*?"<>|]+/g, "");
+  try {
+    let rendered = waitRender(api, 8000);
+    if (o.lesson){ const i = parseInt(o.lesson, 10) - 1; if (!window.SAMPLES[i]) throw new Error("there is no lesson " + o.lesson); A.loadTex(window.SAMPLES[i].tex); window.__fretlabLesson = i; }
+    else if (o.tex){ const tex = o.tex.startsWith("z.") ? await inflate(b64u.dec(o.tex.slice(2))) : o.tex; A.loadTex(tex); window.__fretlabLesson = -1; }
+    else if (o.gp){ A.openFile(new File([b64u.dec(o.gp)], name + "." + (o.ext || "gp"))); }
+    else if (o.song){ const url = new URL(o.song, onSite ? location.href : SITE); const r = await fetch(url); if (!r.ok) throw new Error("couldn't download " + url.pathname.split("/").pop() + " (" + r.status + ")");
+      A.openFile(new File([await r.blob()], decodeURIComponent(url.pathname.split("/").pop()) || "song.gp")); }
+    else if (!(api && api.score)){ A.loadTex(window.SAMPLES[1].tex); window.__fretlabLesson = 1; }
+    if (HAS_CONTENT(o)) await rendered;
+    const notes = [];
+    if (o.part){ const p = parseInt(o.part, 10) - 1; if (api.score && api.score.tracks[p] && api.score.tracks.length > 1){ const r2 = waitRender(api, 5000); A.selectPart(p); await r2; notes.push(api.score.tracks[p].name || "part " + o.part); } }
+    if (o.view){ const v = { tab: "Tab", std: "Score", both: "ScoreTab", score: "Score" }[o.view]; const sel = $("notation"); if (v && sel && sel.value !== v){ const r3 = waitRender(api, 5000); sel.value = v; sel.dispatchEvent(new Event("change")); await r3; } }
+    if (o.speed){ const s = Math.max(25, Math.min(150, parseInt(o.speed, 10) || 100)); A.setSpeed(s); notes.push(s + "% speed"); }
+    if (o.loop){ const m = /^(\d+)(?:-(\d+))?$/.exec(o.loop); if (m && A.loopBars(+m[1] - 1, +(m[2] || m[1]) - 1)) notes.push("loop bar" + (m[2] && m[2] !== m[1] ? "s " + m[1] + "–" + m[2] : " " + m[1])); }
+    if (o.countin === "1"){ const b = $("countBtn") || $("countInBtn") || [...document.querySelectorAll("#transport button")].find(x => /Count-in/.test(x.textContent)); if (b && !b.classList.contains("on")) b.click(); notes.push("count-in on"); }
+    if (o.metro === "1"){ const b = $("metroBtn"); if (b && !b.classList.contains("on")) b.click(); notes.push("metronome on"); }
+    if (o.tool && window.fretlabToolbox) setTimeout(() => window.fretlabToolbox.open(o.tool), 300);
+    else if (HAS_CONTENT(o) || notes.length){ const title = (api.score && api.score.title) || name; toast("📌 Assignment: " + title + (notes.length ? " — " + notes.join(", ") : "") + ". Press ▶ or Space to start.", 7000); }
+  } catch(e){ console.error(e); toast("This assignment link didn't work: " + e.message + ". Ask your teacher for a new link.", 8000); if (!(api && api.score)){ A.loadTex(window.SAMPLES[1].tex); window.__fretlabLesson = 1; } }
+}
+const first = parseHash(location.hash);
+if (Object.keys(first).length) applyLink(first);
+addEventListener("hashchange", () => { const o = parseHash(location.hash); if (Object.keys(o).length) applyLink(o); });
+
+// link maker used by the Toolbox's Assignment Link tool
+window.fretlabLinks = {
+  base: () => onSite ? location.origin + location.pathname.replace(/index\.html$/, "") : SITE,
+  async make(opts){ const A = window.fretlabApp, api = A.api(), parts = [];
+    if (opts.source === "lesson") parts.push("lesson=" + (opts.lesson + 1));
+    else if (opts.source === "song") parts.push("song=" + encodeURIComponent(opts.song));
+    else if (opts.source === "tex") parts.push("tex=z." + b64u.enc(await deflate(opts.tex)));
+    else if (opts.source === "gp"){ parts.push("gp=" + b64u.enc(A.gpBytes())); parts.push("name=" + encodeURIComponent((api.score.title || "Assignment").slice(0, 60))); }
+    if (opts.part != null && api.score && api.score.tracks.length > 1) parts.push("part=" + (opts.part + 1));
+    if (opts.view) parts.push("view=" + opts.view);
+    if (opts.speed && opts.speed !== 100) parts.push("speed=" + opts.speed);
+    if (opts.loop) parts.push("loop=" + opts.loop);
+    if (opts.countin) parts.push("countin=1");
+    if (opts.metro) parts.push("metro=1");
+    if (opts.tool) parts.push("tool=" + opts.tool);
+    return this.base() + "#" + parts.join("&"); },
+  parseHash,
+};
+})();
+
+// ---------- 🔗 For Teachers: Assignment Link builder ----------
+(function(){
+"use strict";
+const TB = window.fretlabToolbox, h = TB.h;
+TB.GROUPS.push(["teach", "For Teachers"]);
+
+TB.register({ id: "links", group: "teach", icon: "🔗", name: "Assignment Links",
+  desc: "Make one link that opens the song students should practise — already set to your speed, loop, part and view. Paste it into Canvas.",
+  mount(el){
+    const A = window.fretlabApp, L = window.fretlabLinks; const api = A && A.api();
+    if (!api || !api.score){ el.append(TB.card(null, h("p", "Open a song or lesson first, then come back here."))); return; }
+    const sc = api.score, lesson = window.__fretlabLesson, dirty = A.isDirty();
+    const st = TB.load("links", { countin: true, metro: false, view: "" });
+    const range = A.loopRange();
+    const o = { source: lesson >= 0 && !dirty ? "lesson" : "gp", lesson, part: A.currentPart(), speed: A.speed(), from: range ? range[0] + 1 : "", to: range ? range[1] + 1 : "", tool: "" };
+    const out = h("textarea", { rows: 4, readonly: true, style: { width: "100%", fontSize: "12px" } }), info = h("div.tb-muted", { style: { marginTop: "6px" } });
+    const bars = sc.masterBars.length;
+    const from = TB.num(o.from || 1, 1, bars, 1, v => { o.from = v; make(); }), to = TB.num(o.to || bars, 1, bars, 1, v => { o.to = v; make(); });
+    const loopOn = TB.check("Loop bars", !!range, v => { o.loopOn = v; make(); }); o.loopOn = !!range;
+    el.append(
+      TB.card("1 · What students will open",
+        h("div.tb-row", h("b", { style: { fontSize: "16px" } }, sc.title || "Untitled"), h("span.tb-pill", o.source === "lesson" ? "Built-in lesson " + (lesson + 1) : "Song is packed inside the link"),
+          sc.tracks.length > 1 ? TB.field("Part", TB.select(sc.tracks.map((t, i) => [i, (i + 1) + ". " + (t.name || "Part " + (i + 1))]), o.part, v => { o.part = +v; make(); })) : null),
+        h("p.tb-muted", { style: { margin: "6px 0 0" } }, "To change the song, close the Toolbox, open the song you want (or a lesson, or an exercise from the Exercise Generator), then come back here.")),
+      TB.card("2 · How it starts",
+        h("div.tb-row",
+          TB.field("Speed %", TB.num(o.speed, 25, 150, 5, v => { o.speed = v; make(); })),
+          loopOn, TB.field("from bar", from), TB.field("to bar", to),
+          TB.field("View", TB.select([["", "Same as now"], ["both", "Standard + Tab"], ["tab", "Tab only"], ["std", "Standard only"]], st.view, v => { st.view = v; TB.save("links", st); make(); })),
+          TB.check("Count-in", st.countin, v => { st.countin = v; TB.save("links", st); make(); }), TB.check("Metronome", st.metro, v => { st.metro = v; TB.save("links", st); make(); }),
+          TB.field("Then open a tool", TB.select([["", "— none —"]].concat(TB.tools.filter(t => t.id !== "links").map(t => [t.id, t.name])), "", v => { o.tool = v; make(); }))),
+        TB.tip("Tip: drag across bars in the music before opening this tool and the loop fills in by itself.")),
+      TB.card("3 · Copy the link",
+        out, h("div.tb-row", { style: { marginTop: "8px" } },
+          TB.btn("📋 Copy link", async () => { try { await navigator.clipboard.writeText(out.value); TB.toast("Link copied — paste it into Canvas"); } catch(_){ out.select(); document.execCommand("copy"); TB.toast("Link copied"); } }, "tb-go tb-big"),
+          TB.btn("Test it in a new tab", () => window.open(out.value, "_blank"))), info),
+      TB.card("Putting it in Canvas",
+        h("ol", { style: { margin: "4px 0", paddingLeft: "20px" } },
+          h("li", "In your module: ", h("b", "+ (Add item) → External URL"), "."),
+          h("li", "Paste the link, give it a name like “Practice: Hotel California bars 5–8 at 70%”."),
+          h("li", "Tick ", h("b", "Load in a new tab"), " (FretLab needs the full window and the microphone), then Add Item."),
+          h("li", "Or paste it into an assignment, a page or an announcement as a normal link.")),
+        TB.tip("<b>Privacy &amp; copyright:</b> a song packed inside a link is not posted on the website — only people who have the link can open it. Share links for music you arranged or bought only with your own students.")));
+    async function make(){
+      const loop = o.loopOn ? (Math.min(o.from, o.to) + "-" + Math.max(o.from, o.to)) : "";
+      const link = await L.make({ source: o.source, lesson: o.lesson, part: o.part, speed: o.speed, loop, view: st.view, countin: st.countin, metro: st.metro, tool: o.tool });
+      out.value = link; const kb = link.length / 1024;
+      info.textContent = (o.source === "lesson" ? "Short link to a built-in lesson." : "The song is packed inside this link (" + (kb < 1 ? link.length + " characters" : kb.toFixed(1) + " KB") + ").") +
+        (link.length > 60000 ? " ⚠ This is a very long link. If Canvas won't take it, upload the file to Canvas instead, or link one part at a time." : link.length > 8000 ? " It's long but works in Chrome — if Canvas cuts it off, use a Canvas Page with a link instead of an External URL." : "");
+    }
+    make();
+  } });
 })();
 
 </script>
